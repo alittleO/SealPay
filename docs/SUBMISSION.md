@@ -57,7 +57,7 @@ The receipt omits the payer’s treasury account. BSC still reveals transaction 
 
 - [x] 代码库（Codebase URL）：https://github.com/alittleO/SealPay
 - [x] 演示站点（App website URL）：https://sealpay-bnb.vercel.app/verify
-- [ ] 产品介绍帖（URL of your X post introducing the product）：发帖后填入单条推文链接
+- [x] 产品介绍帖（URL of your X post introducing the product）：https://x.com/xiaoquantt/status/2138546221325426689
 - [x] 视频演示（Video pitch URL）：https://youtu.be/iNrR0DLVj34
 
 ## 社交平台文案（X）
