@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>发票演示 · SealPay</title>
+    <style>STYLE_HERE
+      input{width:100%;padding:10px;border:1px solid #cbdad5;border-radius:8px}
+      #notice{font-size:13px;overflow-wrap:anywhere}
+      #review {font-size:14px;color:#254b42}
+      #risk {width:auto;accent-color:#0d6654}
+      code{margin-bottom:10px}
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><b>SealPay</b><span>本机 · BNB Smart Chain</span></header>
+      <section>
+        <h1 id="title">核对发票操作</h1>
+        <div class="amount">本笔转出<strong id="amount">—</strong><div id="cap"></div></div>
+        <p id="note"></p>
+        <p id="notice"></p>
+        <label id="review" hidden><input type="checkbox" id="risk">我了解主网实验风险，确认本次入池金额和地址。</label>
+        <p id="target"></p><code id="recipient"></code>
+        <details><summary>核对账户与合约</summary><p>签名账户</p><code id="from"></code><p>调用合约</p><code id="to"></code></details>
+        <p id="msg" role="status">读取当前步骤…</p>
+        <input hidden id="original" placeholder="原交易哈希（0x 开头）" aria-label="原交易哈希">
+        <button disabled id="go">准备中…</button>
+        <button hidden id="unlock">已核对钱包未发出交易，检查能否解锁</button>
+        <code id="hash"></code>
+      </section>
+      <footer>不需要输入私钥或批准代币额度。信息不一致时请取消。</footer>
+    </main>
+    <script nonce="NONCE_HERE">
+      const el=id=>document.getElementById(id),go=el("go"),input=el("original");
+      const msg=t=>el("msg").textContent=t;
+      // 只有这里定义的固定文本会展示给用户，忽略接口、钱包或浏览器返回的任意说明。
+      const reasons={
+        MERCHANT_BNB_LOW:"商户 BNB 不足，开票和核销合计至少需预留 0.00027 BNB。",
+        PAYER_USDT_LOW:"付款账户 USDT 不足，无法完成本次入金。",
+        WRONG_CHAIN:"节点网络不符，请核对 BNB Smart Chain 主网。",
+        GAS_PRICE_INVALID:"请核对 BSC 主网。Gas 单价无效或超过 0.1 Gwei 时暂停签名。",
+        GAS_ESTIMATE_FAILED:"Gas 估算失败，请核对余额、合约状态和节点。",
+        GAS_LIMIT_EXCEEDED:"预估 Gas 用量无效或加上余量后超过本步上限。",
+        NONCE_BUSY:"交易序号变化或有待处理交易，请先核对钱包活动。",
+        ORDER_INVALID:"充值单已临近过期，或地址、金额、状态不符。请重新预检。",
+        GRANT_INVALID:"代理授权缺失、已撤销或凭证不匹配。",
+        GRANT_LIFETIME:"授权已到期或剩余时间不足，入金前须超过 48 小时。",
+        POLICY_INVALID:"代理策略未同步或与已确认的白名单和限额不符。",
+        QUOTE_OVER_CAP:"出金报价超过单笔扣款上限，请等待报价回落。",
+        QUOTE_HIGH_FEE:"出金报价有高费告警，请稍后重新预检。",
+        QUOTE_WARNING:"预报价有未处理的告警，请核对本地终端的告警码。",
+        QUOTE_INVALID:"预报价缺失或目标到账金额不符。",
+        APPROVAL_REQUIRED:"出金需要所有者另行确认，已停止。",
+        REQUEST_CHANGED:"签名步骤或账户不符，请刷新页面核对原请求。",
+        ROUTE_UNAVAILABLE:"出金路线或服务商不可用，请稍后重新预检。",
+        QUOTE_UNAVAILABLE:"未取得出金报价，请检查服务连接。",
+        RPC_UNAVAILABLE:"BSC 节点请求失败，请检查节点连接。",
+        POLICY_UNAVAILABLE:"无法核对代理策略，请检查服务连接。",
+        GRANT_UNAVAILABLE:"无法读取代理授权，请检查服务连接。",
+        ORDER_UNAVAILABLE:"无法读取充值单状态，请检查服务连接。",
+        PROVIDER_RATE_LIMITED:"服务商限流，请稍后重试。",
+        WALLET_BUSY:"代理钱包正忙，请等待原操作完成。",
+        AGENT_CHECK_FAILED:"代理服务拒绝检查，请核对本地预检结果。",
+        TX_NOT_INDEXED:"节点暂未索引原交易。",
+        TX_MISMATCH:"交易哈希、网络或原调用不匹配。",
+        NONCE_UNSAFE:"暂不能解锁，请核实原交易。",
+        CHECK_FAILED:"未能完成检查，请核对本地终端。",
+        REQUEST_FAILED:"未能确认请求状态，请核对钱包活动和本地服务。"
+      };
+      let step;
+      const post=async (path,extra={})=>{
+        const res=await fetch(path,{method:"POST",headers:{"X-SealPay":"invoice","X-Call":step?.digest||"",...extra}});
+        if(!res.ok)throw Error((await res.json().catch(()=>({}))).code||"REQUEST_FAILED");
+        return res.json();
+      };
+      el("unlock").onclick=async()=>{
+        if(!step?.locked||input.value.trim()||!confirm("仅当钱包中没有待处理或已提交的交易，且已关闭所有签名弹窗时才可解锁。确定继续？"))return;
+        el("unlock").disabled=true;
+        try{await post("/unlock",{"X-Ticket":step.unlockTicket});show(await post("/step"))}
+        catch{msg("NONCE_UNSAFE · 暂不能解锁，请核实原交易。")}
+        finally{el("unlock").disabled=false}
+      };
+      input.oninput=()=>el("unlock").hidden=!step.locked||!!input.value.trim();
+      const key=()=>"sealpay.invoice."+step.digest;
+      function show(view){
+        step=view;
+        const fund=view.name==="fund";
+        el("title").textContent={fund:"01　向隐私账户入金",create:"02　创建发票",settle:"03　核销发票"}[view.name];
+        el("amount").textContent=view.amount+" USDT";
+        el("cap").textContent="手续费上限 "+view.cap+" BNB";
+        el("target").textContent=fund?"本次专用充值地址":"发票指定的收款人";
+        for(const id of ["from","to","recipient","notice"])el(id).textContent=view[id]||"";
+        el("note").textContent=(fund?"签名账户为 SealPay-Deployer。":"请切换至 SealPay-Merchant 开票或核销。")+(fund?"主网测试服务可能导致全部本金损失或无法取回。请在 "+new Date(view.deadline).toLocaleString()+" 前完成本笔确认。":view.name==="create"?"发票面额 2 USDT。开票成功后脚本会按已确认的计划从隐私账户支付，含桥费最多扣 2.08 USDT。":"将已到账的付款回执提交至合约，本笔只支付网络费。");
+        input.hidden=!view.locked;
+        input.value=localStorage.getItem(key())||"";
+        el("risk").disabled=false;
+        el("unlock").hidden=!view.locked||!!input.value;
+        go.textContent=view.locked?"提交原哈希":"用 MetaMask 确认";
+        el("review").hidden=!fund||view.locked;
+        el("risk").checked=false;
+        go.disabled=fund&&!view.locked;
+        msg(view.locked?"已锁定。若已签名，只提交钱包活动中的原交易哈希，切勿再次转账。":"核对金额、收款人和手续费后再确认。");
+      }
+      async function confirmHash(hash){
+        if(!/^0x[0-9a-f]{64}$/i.test(hash))throw Error();
+        el("hash").textContent=hash;
+        await post("/confirm",{"X-Hash":hash});
+        localStorage.removeItem(key());
+        input.hidden=el("unlock").hidden=true;
+        go.textContent="已提交 · 请勿重发";
+        msg("脚本正在核对链上回执，请返回对话查看进度。");
+        if(step.name==="settle")return;
+        // 下一笔由脚本验证上一步后提供，页面只轮询状态，绝不自动发起签名。
+        let tries=0;
+        const next=async()=>{
+          try{
+            const view=await post("/step");
+            if(view.digest!==step.digest){el("hash").textContent="";show(view);return}
+          }catch{}
+          if(++tries<150)setTimeout(next,4000);
+        };
+        setTimeout(next,4000);
+      }
+      // 仅入金前重示风险。恢复已签交易时不能再让用户进行第二次转账。
+      el("risk").onchange=()=>{if(!step.locked&&step.name==="fund")go.disabled=!el("risk").checked};
+      go.onclick=async()=>{
+        if(go.disabled)return;
+        if(!step.locked&&step.name==="fund"&&!el("risk").checked)return;
+        go.disabled=true;
+        el("risk").disabled=true;
+        let ticket;
+        try{
+          if(step.locked)return await confirmHash(input.value.trim());
+          const wallet=window.ethereum?.providers?.find(p=>p.isMetaMask)??window.ethereum;
+          if(!wallet?.isMetaMask)throw Error("wallet");
+          const rpc=(method,params=[])=>wallet.request({method,params});
+          const matches=a=>a?.[0]?.toLowerCase()===step.from.toLowerCase();
+          if(!matches(await rpc("eth_requestAccounts")))throw Error("wallet");
+          if(BigInt(await rpc("eth_chainId"))!==56n)await rpc("wallet_switchEthereumChain",[{chainId:"0x38"}]);
+          if(BigInt(await rpc("eth_chainId"))!==56n||!matches(await rpc("eth_accounts")))throw Error("wallet");
+          msg("正在重新核对订单和手续费…");
+          const result=await post("/prepare");
+          const tx=result.tx;
+          if(tx.to!==step.to||tx.from!==step.from||tx.chainId!=="0x38"||tx.value!=="0x0"||
+             BigInt(tx.gasPrice)<=0n||BigInt(tx.gasPrice)>100000000n||
+             BigInt(tx.gas)>{fund:110000n,create:700000n,settle:2000000n}[step.name]||
+             (step.deadline&&Date.now()>=step.deadline))throw Error();
+          if(step.name==="fund"){
+            const destination=step.recipient.toLowerCase().slice(2).padStart(64,"0");
+            const amount=(8n*10n**18n).toString(16).padStart(64,"0");
+            if(tx.to!=="0x55d398326f99059ff775485246999027b3197955"||tx.data!=="0xa9059cbb"+destination+amount)throw Error();
+          }
+          ticket=result.ticket;
+          step.locked=true;step.unlockTicket=ticket;
+          msg("请在钱包中核对本笔交易。");
+          const hash=await rpc("eth_sendTransaction",[tx]);
+          ticket=null;
+          input.value=hash;
+          try{localStorage.setItem(key(),hash)}catch{}
+          await confirmHash(hash);
+        }catch(e){
+          if(e.code===4001&&ticket){
+            try{await post("/cancel",{"X-Ticket":ticket});msg("已取消，脚本已停止。");return}catch{}
+          }
+          if(e.message==="wallet"){msg("请在 MetaMask 选择本步签名账户和 BNB Smart Chain。");el("risk").disabled=false;go.disabled=false;return}
+          if(!step.locked){
+            try{show(await post("/step"))}catch{}
+          }
+          const code=typeof e.message==="string"&&Object.hasOwn(reasons,e.message)?e.message:"REQUEST_FAILED";
+          msg(code+" · "+reasons[code]+(step.locked?" 请先查钱包活动，只提交原交易哈希，勿重复转账。":""));
+          if(step.locked){go.disabled=false;input.hidden=false;go.textContent="提交原哈希";input.oninput()}
+        }
+      };
+      post("/step").then(show).catch(()=>msg("尚未取得签名请求，请返回对话确认步骤。"));
+    </script>
+  </body>
+</html>

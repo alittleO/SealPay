@@ -1,0 +1,28 @@
+{
+  "name": "@sealpay/core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node-agent.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "node --import tsx --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@defuse-protocol/one-click-sdk-typescript": "^0.1.26",
+    "@near-intents-agent-api/sdk": "^0.9.8",
+    "@near-js/crypto": "2.5.1",
+    "@near-js/transactions": "2.5.1",
+    "@noble/curves": "^1.8.1",
+    "@noble/hashes": "^1.7.1",
+    "@phala/dcap-qvl": "^0.3.2",
+    "undici": "7",
+    "viem": "^2.23.6"
+  },
+  "devDependencies": {
+    "@types/node": "22"
+  }
+}

@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>激活 NEAR 账户 · SealPay</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f1f4f2;
+        color: #172e2a;
+        font:
+          15px/1.6 system-ui,
+          "Microsoft YaHei",
+          sans-serif;
+      }
+      main {
+        width: min(520px, 92%);
+        margin: clamp(24px, 7vh, 90px) auto;
+      }
+      header,
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        margin-bottom: 20px;
+      }
+      header b {
+        font-size: 21px;
+        letter-spacing: -0.6px;
+      }
+      header b:before {
+        content: "";
+        display: inline-block;
+        vertical-align: -2px;
+        background: #0d6654;
+        border-radius: 50%;
+        width: 19px;
+        height: 19px;
+        box-shadow:
+          inset 0 0 0 5px #0d6654,
+          inset 0 0 0 7px #f1f4f2;
+        margin-right: 8px;
+      }
+      header span {
+        color: #45625a;
+        font-size: 13px;
+      }
+      section {
+        padding: clamp(18px, 5vw, 32px);
+        background: white;
+        border: 1px solid #e0e6e2;
+        border-radius: 22px;
+        box-shadow: 0 10px 32px #123b3210;
+      }
+      h1 {
+        margin: 0;
+        font-size: 24px;
+        letter-spacing: -0.6px;
+      }
+      p {
+        margin: 6px 0;
+        color: #576f69;
+        font-size: 14px;
+      }
+      .amount {
+        margin: 23px 0 18px;
+        border-radius: 14px;
+        background: #eaf7f0;
+        padding: 20px;
+        color: #105342;
+      }
+      .amount strong {
+        font-size: 32px;
+        line-height: 1.3;
+        display: block;
+        letter-spacing: -0.8px;
+      }
+      .amount small {
+        font-size: 17px;
+      }
+      .row {
+        font-size: 14px;
+        margin: 10px 0;
+        flex-wrap: wrap;
+      }
+      .row span {
+        color: #60716c;
+      }
+      b {
+        font-weight: 600;
+      }
+      details {
+        border-top: 1px solid #e9edeb;
+        margin: 20px 0 12px;
+        padding: 13px 0 0;
+        color: #43635b;
+        font-size: 13px;
+      }
+      summary {
+        cursor: pointer;
+      }
+      code {
+        overflow-wrap: anywhere;
+        display: block;
+        color: #193932;
+        font: 13px/1.6 monospace;
+      }
+      button {
+        width: 100%;
+        padding: 14px;
+        border-radius: 12px;
+        border: 0;
+        background: #105b4a;
+        color: white;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:disabled {
+        background: #6f8780;
+        cursor: default;
+      }
+      button:hover:enabled {
+        background: #073f33;
+      }
+      #msg {
+        margin: 15px 0;
+        font-size: 14px;
+      }
+      footer {
+        font-size: 12px;
+        text-align: center;
+        color: #586e68;
+        margin-top: 16px;
+      }
+      #hash {
+        overflow-wrap: anywhere;
+        font: 12px/1.5 monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><b>SealPay</b><span>本机 · BNB Smart Chain</span></header>
+      <section>
+        <h1>激活 NEAR 所有者账户</h1>
+        <p>通过 1Click 兑换，为演示项目准备独立账户。</p>
+        <div class="amount">
+          一次转出<strong>0.05 <small>BSC-USD</small></strong>
+          <div id="near">正在获取订单…</div>
+        </div>
+        <div class="row"><span>付款账户</span><b>SealPay-Deployer</b></div>
+        <div class="row"><span>最低到账</span><b id="min">—</b></div>
+        <div class="row"><span>转账手续费上限</span><b>0.000011 BNB</b></div>
+        <div class="row"><span>本页确认截止</span><b id="end">—</b></div>
+        <details>
+          <summary>核对完整地址和代币合约</summary>
+          <p>付款和退款地址</p>
+          <code id="from"></code>
+          <p>1Click 在 BSC 的本次收款地址</p>
+          <code id="deposit"></code>
+          <p>项目的 NEAR 账户</p>
+          <code id="owner"></code>
+          <p>BSC-USD 代币合约</p>
+          <code id="token"></code>
+        </details>
+        <p id="msg" role="status">正在核对订单和账户状态…</p>
+        <button id="go" disabled>用 MetaMask 确认 0.05 BSC-USD</button>
+        <div id="hash"></div>
+      </section>
+      <footer>
+        不需要输入密钥或批准代币额度。若钱包显示其他金额，请取消。
+      </footer>
+    </main>
+    <script nonce="NONCE_HERE">
+      const $ = (id) => document.getElementById(id);
+      const button = $("go");
+      let order,
+        busy = false;
+      function note(message) {
+        $("msg").textContent = message;
+      }
+      async function get(url, options) {
+        const result = await fetch(url, options);
+        if (!result.ok) throw Error("check");
+        return result.json();
+      }
+      async function refresh() {
+        button.disabled = true;
+        try {
+          order = await get("/state");
+          for (const k of ["from", "deposit", "owner", "token"])
+            $(k).textContent = order[k];
+          $("end").textContent =
+            new Date(order.cutoff).toLocaleString("zh-CN", {
+              timeZone: "Asia/Shanghai",
+              hour12: false,
+            }) + " 北京时间";
+          $("near").textContent =
+            "预计收到 " + Number(order.expected).toFixed(6) + " NEAR";
+          $("min").textContent = order.minimum.slice(0, 10) + " NEAR";
+          if (order.phase === "active") {
+            button.textContent = "账户已激活";
+            note("NEAR 已确认所有者密钥。可以关闭此页。");
+            return;
+          }
+          if (order.phase === "pending") {
+            button.textContent = "已锁定本次请求";
+            note("正在等待链上结果，请勿重复转账。若已取消，请返回对话。");
+            setTimeout(refresh, 12000);
+            return;
+          }
+          if (order.phase !== "ready" || busy) {
+            note("订单已停止或过期，请勿转账。");
+            return;
+          }
+          if (!window.ethereum) {
+            note("请在已启用 MetaMask 的 Edge 普通窗口打开此页。");
+            return;
+          }
+          note("请核对钱包中的转账金额和手续费。成功后本页会自动更新。");
+          button.disabled = false;
+        } catch {
+          note("暂时无法确认订单。请刷新查看状态，不要手动转账。");
+        }
+      }
+      button.onclick = async () => {
+        if (busy || button.disabled) return;
+        busy = true;
+        button.disabled = true;
+        let locked = false;
+        try {
+          const injected = window.ethereum;
+          const wallet =
+            injected.providers?.find((p) => p.isMetaMask) ?? injected;
+          if (!wallet.isMetaMask) throw Error("provider");
+          const rpc = (method, params = []) =>
+            wallet.request({ method, params });
+          note("请在 MetaMask 里选择 SealPay-Deployer。");
+          const matches = (accounts) =>
+            accounts?.[0]?.toLowerCase() === order.from.toLowerCase();
+          if (!matches(await rpc("eth_requestAccounts")))
+            throw Error("account");
+          if (BigInt(await rpc("eth_chainId")) !== 56n)
+            await rpc("wallet_switchEthereumChain", [{ chainId: "0x38" }]);
+          if (
+            BigInt(await rpc("eth_chainId")) !== 56n ||
+            !matches(await rpc("eth_accounts"))
+          )
+            throw Error("account");
+          note("正在核对本次订单并模拟转账…");
+          const tx = await get("/transaction", {
+            method: "POST",
+            headers: { "X-SealPay": "activate" },
+          });
+          locked = true;
+          // 仅接受 transfer(本次入金地址, 0.05 USDT)，拒绝授权和原生币转账。
+          const data =
+            "0xa9059cbb" +
+            order.deposit.slice(2).toLowerCase().padStart(64, "0") +
+            50000000000000000n.toString(16).padStart(64, "0");
+          if (
+            tx.from !== order.from ||
+            tx.to !== order.token ||
+            tx.data.toLowerCase() !== data ||
+            tx.chainId !== "0x38" ||
+            tx.value !== "0x0" ||
+            BigInt(tx.gasPrice) <= 0n ||
+            BigInt(tx.gasPrice) > 100000000n ||
+            BigInt(tx.gas) > 110000n ||
+            Date.now() >= order.cutoff
+          )
+            throw Error("check");
+          note(
+            "仅确认 0.05 BSC-USD。手续费超过 0.000011 BNB 或订单过期时请取消。",
+          );
+          const hash = await rpc("eth_sendTransaction", [tx]);
+          $("hash").textContent = "交易哈希 " + hash;
+          await refresh();
+        } catch (e) {
+          if (locked) {
+            note("已停止再次请求。请先核对 MetaMask 的「活动」，不要重发。");
+            return;
+          }
+          busy = false;
+          if (e.message === "account")
+            note("请切换到 SealPay-Deployer，并核对 BNB Smart Chain。");
+          else if (e.code === 4001) note("已取消连接或切链，未发起转账。");
+          else if (e.message === "provider")
+            note("请启用 MetaMask 后刷新页面。");
+          else {
+            note("未发起新的转账。请刷新检查状态。");
+            return;
+          }
+          button.disabled = false;
+        }
+      };
+      refresh();
+    </script>
+  </body>
+</html>

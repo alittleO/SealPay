@@ -1,0 +1,36 @@
+{
+  "name": "sealpay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @sealpay/web dev",
+    "build": "pnpm --filter @sealpay/core build && tsc -p scripts && pnpm --filter @sealpay/web build",
+    "test:contracts": "cd contracts && forge test -vv",
+    "test:web": "node apps/web/smoke.mjs",
+    "test:pages": "node scripts/pages-smoke.mjs",
+    "test:wallet": "node scripts/wallet-smoke.mjs",
+    "test:mainnet": "node apps/web/smoke.mjs --require-mainnet",
+    "test:core": "pnpm --filter @sealpay/core test",
+    "test:demo": "node --import tsx --test scripts/*.test.ts",
+    "demo:deploy": "node --import tsx scripts/deploy.ts",
+    "demo:wallet": "node --import tsx scripts/deploy-page.ts",
+    "verify:deployment": "node --import tsx scripts/check-deployment.ts",
+    "verify:tee": "node --import tsx scripts/01-verify-tee-and-log.ts",
+    "demo:preflight": "SEALPAY_APPROVAL=preflight node --import tsx scripts/check-funding.ts --live",
+    "demo:agent": "node --import tsx scripts/02-setup-agent-policy.ts",
+    "demo:invoice": "node --import tsx scripts/03-run-invoice-flow.ts",
+    "demo:payroll": "node --import tsx scripts/04-run-batch-payroll.ts",
+    "stage:site": "pnpm build && node scripts/stage-site.mjs"
+  },
+  "devDependencies": {
+    "@noble/hashes": "^1.7.1",
+    "@sealpay/core": "workspace:^",
+    "@types/node": "22",
+    "playwright-core": "1.61.1",
+    "prettier": "3",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "viem": "^2.23.6"
+  }
+}

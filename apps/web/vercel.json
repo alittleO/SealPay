@@ -1,0 +1,40 @@
+{
+  "rewrites": [
+    {
+      "source": "/log/tile/:path*",
+      "destination": "https://log.agentsonintents.com/tile/:path*"
+    },
+    {
+      "source": "/verify",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/verify/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/invoices",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/invoices/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/payroll",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/payroll/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/oneclick",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/oneclick/",
+      "destination": "/index.html"
+    }
+  ]
+}

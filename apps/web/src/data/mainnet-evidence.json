@@ -1,0 +1,91 @@
+{
+  "chainId": 56,
+  "activation": {
+    "bscTx": "0x8c3c2a610b451735f615849cef426efb3bd96360c94da837aa66ac331b029bc6",
+    "nearTx": "FGEoYR8zWZfLK6tq6hDqR6W2xWgRj4zVcLg4nS4hpAxn",
+    "policyTx": "3udzsvjsPC5GSqsoKEhSByHvYYPTZBX7uiX8ZB1aahQ7"
+  },
+  "contracts": {
+    "vault": "0x8FFEe73Ec16B6CCf28e452c9F91A46e06997B7Da",
+    "lightClient": "0xa2DcAA7803732DEF5F1D0e1a0A020996F68580B3",
+    "vaultTx": "0x25f0daf634bfb1c41705150bdf11184e84050c8aeebc507e230d203a2bb9876e",
+    "lightClientTx": "0xb0ab31ecdc03e82129c7494e41829510564f6ab41296d741bce5c0dd48ccc997"
+  },
+  "funding": "0x849075d7f32c7e5bcae906b045631014b4c9193fa5f53add47a1fc57734e7745",
+  "invoice": {
+    "id": "1",
+    "create": "0x0a832a81ae7525e80d27df2e9ad6918f0cbfc9ef1e6b5984a3af08ab6c84cae4",
+    "settle": "0xaf546e3a8630e8ad24cc30fe53057e844a2b3335c744a209d66a37f161e631cb",
+    "payment": {
+      "receipt": {
+        "version": 1,
+        "origin": "api.agentsonintents.com/log",
+        "leaf_index": "24065",
+        "opening": "near-intents-agent-api/audit/v1\n{\"action\":\"execute.receipt\",\"createdAt\":\"2026-12-30T17:38:35.895Z\",\"evidenceHash\":\"dc23a5a4740cbbba66c7e04b8152c007ce09c1e73c274016e4000a9c82733d32\",\"resourceId\":\"op_ioeeh9SSnlIlqh8rIKAlfj0TyMIXLzshRiBrbZSAqSs\",\"salt\":\"N7kFjrM2tmA16EdSsW90iuPWmuTZx+XWsbJ4VBTa/LQ=\"}",
+        "terms": "{\"amount_out\":\"2000000000000000000\",\"asset\":\"nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near\",\"chain\":\"bsc\",\"confidential\":true,\"destination_tx_hash\":\"0xab15c96b99696d6a14261731099a0b5854c51300660abbdd3f207f7e02a18125\",\"intent_hash\":\"4nk366hWW6CH7vHbSvWNEQJtRPF42B9VrZj9j9gJuN96\",\"max_amount_in\":\"2080000000000000000\",\"recipient\":\"0x06df5d75b183042f4f32bc91ec23c66552ed130e\",\"reference\":\"sealpay-v1-1-77183d93\",\"type\":\"withdraw\"}"
+      },
+      "proof": [
+        "0x8ff161a9fede6f854d80dec1c19940994d75a34d79722bf42aebc9e471260fdc",
+        "0x3c5f815a6ad7b5a48e98be3a49a38e439e82bb387dce47e145aabc5a1ba4a2f6",
+        "0xcb8b255cc4a6012eee3becab22a8c447e52e7a684ebed1e07468e5e8b5f47d31",
+        "0xa02e1e1f9c7b18e3551f095cdb4124767ea67c05b5f986b5568f3b9de6ed9dd1",
+        "0x7f63513ae7de3a676787738f1796e4684d830e59b53aae8664b6593887067f76",
+        "0x02abe72c3b00a69ce00d3d96dc6072f5a427ae5756d5555494ee550b5bd1f093"
+      ],
+      "checkpoint": {
+        "payload": "{\"nonce\":\"986be1ce2064455202d5b56eb60beeea5b294b3deeeca110369f817435901836\",\"checkpoint\":\"api.agentsonintents.com/log\\n24066\\n//dkd5AMlafoauYV9DTe6XRRdQ5fZDwFRs6tRsvs/II=\\n\"}",
+        "signature": "BJSjtkJnD6EIjbwigVcRUmw0it5MoNawr1Xf6gsLRvQHcavfNAQdXL6Y9cPMdAVhtghXQOsqfjXVPTnyFWGZDA=="
+      },
+      "tx": "0xab15c96b99696d6a14261731099a0b5854c51300660abbdd3f207f7e02a18125"
+    }
+  },
+  "payroll": [
+    {
+      "receipt": {
+        "version": 1,
+        "origin": "api.agentsonintents.com/log",
+        "leaf_index": "24076",
+        "opening": "near-intents-agent-api/audit/v1\n{\"action\":\"execute.receipt\",\"createdAt\":\"2026-12-30T17:48:53.064Z\",\"evidenceHash\":\"ce77a163d9d6f046c7a6f1a9b87697effc2ebd056370a1e17e133e0932c9c90c\",\"resourceId\":\"op_CQbNmO9Kc0OJbImwLjLfH_IYICB2qRhStjJcTIplLfw\",\"salt\":\"FVELLaJw9KbBT9WTtEp4OAoyHQLpgPkR2My7uyKgNgw=\"}",
+        "terms": "{\"amount_out\":\"2130000000000000000\",\"asset\":\"nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near\",\"chain\":\"bsc\",\"confidential\":true,\"destination_tx_hash\":\"0x3e42839844026c4f363a40ab352340b9e690cb0fd58cd377b4168c055267305c\",\"intent_hash\":\"4RxcSBh2nxsTEk6FpjzAkCqRmAo9YzLjHrcwQzGLX1HG\",\"max_amount_in\":\"2210000000000000000\",\"recipient\":\"0x8777d23d730d2820208d1a58197e68da88a25f80\",\"reference\":\"sp-9291a913-5dc9-4785-9f17-6628662dbc34\",\"type\":\"withdraw\"}"
+      },
+      "proof": [
+        "0xed38fe2399b71c3394b999fffdda5069d332c3866c974a6454a55ec90fdc0d83",
+        "0xd10a68f86a6a9906ffc378bb080b209cde18729ac070c1ed223cbb12b7b00930",
+        "0x3c5f815a6ad7b5a48e98be3a49a38e439e82bb387dce47e145aabc5a1ba4a2f6",
+        "0xcb8b255cc4a6012eee3becab22a8c447e52e7a684ebed1e07468e5e8b5f47d31",
+        "0xa02e1e1f9c7b18e3551f095cdb4124767ea67c05b5f986b5568f3b9de6ed9dd1",
+        "0x7f63513ae7de3a676787738f1796e4684d830e59b53aae8664b6593887067f76",
+        "0x02abe72c3b00a69ce00d3d96dc6072f5a427ae5756d5555494ee550b5bd1f093"
+      ],
+      "checkpoint": {
+        "payload": "{\"nonce\":\"e8a33fa2dfd591a6d7762a68c629c58e96173f650b087e8cf7cb659417905803\",\"checkpoint\":\"api.agentsonintents.com/log\\n24077\\nj1d533Yufn6KeB307ZKjINb5hpsJfb3TfqDqqA0jHe0=\\n\"}",
+        "signature": "P5Vhj9sN8V+4Px2jYoH4Gg6HO2FAEcIYfM/DmUxIzFvPf2hjBuVWG6t/kjRvvhk/hvlQ/mRfVq34H44nHkUVDA=="
+      },
+      "tx": "0x3e42839844026c4f363a40ab352340b9e690cb0fd58cd377b4168c055267305c"
+    },
+    {
+      "receipt": {
+        "version": 1,
+        "origin": "api.agentsonintents.com/log",
+        "leaf_index": "24085",
+        "opening": "near-intents-agent-api/audit/v1\n{\"action\":\"execute.receipt\",\"createdAt\":\"2026-12-30T17:52:28.748Z\",\"evidenceHash\":\"d11dba741e5c08eca179c01dd95051555a4847c16c9d623cfa9a86e350afb261\",\"resourceId\":\"op_vyBnmIQ6G8sPLYIjiKmshjWpXH3T13PJIvm6we_SmaU\",\"salt\":\"0u8JZdF5Vfog7m4+o0DRDEUc/ASUnuqORJvMEcvlMqs=\"}",
+        "terms": "{\"amount_out\":\"2600000000000000000\",\"asset\":\"nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near\",\"chain\":\"bsc\",\"confidential\":true,\"destination_tx_hash\":\"0x8c8a50b3ad7f506433c1c407f04a83c6b106a264c3958bd7a5c8267214b120a4\",\"intent_hash\":\"FzEERiEYCuacJeUTPRnba52uvhbCYZk4psuRW9Q3uVWT\",\"max_amount_in\":\"2680000000000000000\",\"recipient\":\"0x5e9d7578b4210c67db9692d3ffaa02d238f9d60f\",\"reference\":\"sp-a9e3401b-ce45-461a-a0d2-ff1e2d5b4982\",\"type\":\"withdraw\"}"
+      },
+      "proof": [
+        "0x157aa76aa2694f49a58dff6e9601e5c861660fe2e15e8a83d01e133e91ab25ed",
+        "0xd494b57b09f9afb0866239ba9d3be91c1b9f2fda20eb183b6badc20059b1af11",
+        "0x157c93b48a23ac540694d04ffe5ebebea28c002fd1270c150c1bd9d01c7c9edf",
+        "0x3c5f815a6ad7b5a48e98be3a49a38e439e82bb387dce47e145aabc5a1ba4a2f6",
+        "0xcb8b255cc4a6012eee3becab22a8c447e52e7a684ebed1e07468e5e8b5f47d31",
+        "0xa02e1e1f9c7b18e3551f095cdb4124767ea67c05b5f986b5568f3b9de6ed9dd1",
+        "0x7f63513ae7de3a676787738f1796e4684d830e59b53aae8664b6593887067f76",
+        "0x02abe72c3b00a69ce00d3d96dc6072f5a427ae5756d5555494ee550b5bd1f093"
+      ],
+      "checkpoint": {
+        "payload": "{\"nonce\":\"7c3c2b296198f1653a1f82b644ab8008b8c13e9e744df46339b280d15d8ddaea\",\"checkpoint\":\"api.agentsonintents.com/log\\n24086\\ngXWd/frUSRIRA3bnI8jW8zyj26S1KluPHXT1tR0m0E0=\\n\"}",
+        "signature": "0EhF0CCLg49owi2BsPJqJvWTwpVKJ506NrgNuipNww+pial4dDTdb27DF6sudWv0gRXLYntSaJaH6ZAkj6n5DA=="
+      },
+      "tx": "0x8c8a50b3ad7f506433c1c407f04a83c6b106a264c3958bd7a5c8267214b120a4"
+    }
+  ]
+}

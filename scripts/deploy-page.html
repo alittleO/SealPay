@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>合约部署 · SealPay</title>
+<style>STYLE_HERE
+main{width:min(570px,93%);margin:4vh auto}
+.step{padding:16px 0;border-bottom:1px solid #e9edeb}
+.row{margin:0 0 4px}.step small{display:block;color:#587169;overflow-wrap:anywhere}
+.step b{color:#155d4b}.step.done b{color:#148451}
+a{color:#135941}code{font-size:12px}#msg{font-size:14px}#gas{font-size:14px}
+button{min-height:52px}#name{font-size:13px;color:#497368}
+</style>
+</head>
+<body>
+<main>
+<header><b>SealPay</b><span>本机 · BNB Smart Chain</span></header>
+<section>
+<h1>部署两个合约</h1>
+<p>使用 SealPay-Deployer 分两笔完成。每笔在 MetaMask 中单独确认。</p>
+<div class="amount">转出金额<strong>0 USDT</strong><div id="gas">读取 BSC 手续费…</div></div>
+<div class="step" id="row0"><div class="row"><b>01　部署日志验证合约</b><span id="s0">待确认</span></div><small>NearLogLightClient · 手续费上限 0.000254 BNB</small><small id="a0"></small></div>
+<div class="step" id="row1"><div class="row"><b>02　部署发票合约</b><span id="s1">等待第一笔</span></div><small>ConfidentialInvoiceVault · 手续费上限 0.000406 BNB</small><small id="a1"></small></div>
+<details><summary>查看部署账户和代码摘要</summary>
+<p>部署账户</p><code id="from"></code><p>下一笔创建代码的摘要（Keccak-256）</p><code id="digest"></code></details>
+<p id="msg" role="status">正在核对部署记录…</p>
+<button id="go" disabled>准备中…</button>
+<code id="hash"></code>
+</section>
+<footer>本页不收取本金，不请求代币额度。若钱包显示转币、授权或超出上限，请取消。</footer>
+</main>
+<script nonce="NONCE_HERE">
+const el=id=>document.getElementById(id),btn=el('go');
+const msg=t=>{el('msg').textContent=t};
+const caps=[2540000n,4060000n];
+let view,busy=false;
+async function api(path,extra){
+ const r=await fetch(path,extra?{method:'POST',headers:{'X-SealPay':'deploy',...extra}}:{});
+ if(!r.ok)throw Error('server');
+ return r.json();
+}
+const cacheKey=i=>'sealpay.deployment.'+view.from+'.'+i;
+async function verify(i,hash){
+ msg('正在等链上确认并核验代码，请勿重发。');
+ el('hash').textContent=hash;
+ await api('/confirm',{'X-Hash':hash});
+ localStorage.removeItem(cacheKey(i));
+ el('hash').textContent='';
+}
+async function update(){
+ btn.disabled=true;
+ view=await api('/deployment');
+ const i=view.transactions.length;
+ el('from').textContent=view.from;
+ el('digest').textContent=view.digest??'均已验证';
+ el('gas').textContent=i===2?'合约代码均与本地编译结果一致':'当前单价 '+view.gwei+' Gwei · 两笔合计上限 0.00066 BNB';
+ view.transactions.forEach((row,n)=>{
+   el('row'+n).classList.add('done');el('s'+n).textContent='已核验';
+   const link=document.createElement('a');link.href='https://bscscan.com/tx/'+row.hash;
+   link.textContent=row.contractAddress;link.target='_blank';link.rel='noopener noreferrer';el('a'+n).replaceChildren(link);
+ });
+ if(i===2){btn.textContent='部署完成';msg('两笔交易已经保存。可以关闭本页。');return}
+ el('s'+i).textContent=view.waiting?'等待链上确认':'待确认';
+ if(view.waiting){
+   btn.textContent='只查询原交易';
+   if(!view.hash&&!localStorage.getItem(cacheKey(i))){msg('签名请求已锁定，请核对钱包活动后返回对话。不要重发。');return}
+   msg('交易尚未核验。只查询原来的交易，不会再次请求签名。');btn.disabled=false;return;
+ }
+ msg('本笔预计手续费约 '+view.estimates[i]+' BNB。确认钱包中显示创建合约，转账金额为 0 BNB。');
+ btn.textContent=i===0?'在 MetaMask 确认第一笔':'在 MetaMask 确认第二笔';
+ if(!window.ethereum){msg('请用开启 MetaMask 的 Edge 普通窗口打开。');return}
+ btn.disabled=false;
+}
+btn.onclick=async()=>{
+ if(busy||btn.disabled)return;
+ busy=true;btn.disabled=true;
+ const i=view.transactions.length;
+ let ticket;
+ try {
+   if(view.waiting){
+     await verify(i,view.hash||localStorage.getItem(cacheKey(i)));await update();return;
+   }
+   const injected=window.ethereum, wallet=injected.providers?.find(p=>p.isMetaMask)??injected;
+   if(!wallet?.isMetaMask)throw Error('wallet');
+   const rpc=(method,params=[])=>wallet.request({method,params});
+   const match=a=>a?.[0]?.toLowerCase()===view.from.toLowerCase();
+   if(!match(await rpc('eth_requestAccounts')))throw Error('wallet');
+   if(BigInt(await rpc('eth_chainId'))!==56n)await rpc('wallet_switchEthereumChain',[{chainId:'0x38'}]);
+   if(BigInt(await rpc('eth_chainId'))!==56n||!match(await rpc('eth_accounts')))throw Error('wallet');
+   msg('正在模拟合约创建并刷新手续费…');
+   const {tx,token}=await api('/prepare',{'X-Step':String(i)});
+   ticket=token;
+   // 只转交无收款人、零金额且有明确燃料上限的创建交易。
+   if('to' in tx||tx.from!==view.from||tx.value!=='0x0'||tx.chainId!=='0x38'||!/^0x[0-9a-f]+$/i.test(tx.data)||BigInt(tx.gas)>caps[i]||BigInt(tx.gasPrice)>100000000n||BigInt(tx.gasPrice)<=0n)throw Error('tx');
+   msg('请在钱包核对本笔手续费，最多 '+view.maxFees[i]+' BNB。');
+   const hash=await rpc('eth_sendTransaction',[tx]);
+   ticket=null;
+   localStorage.setItem(cacheKey(i),hash);
+   await verify(i,hash);
+   await update();
+ }catch(e){
+   if(e.code===4001){
+      if(ticket)await api('/rejected',{'X-Ticket':ticket});
+      await update();msg('已取消本次请求。');return;
+   }
+   if(e.message==='wallet'){msg('请在 MetaMask 选择 SealPay-Deployer 和 BNB Smart Chain。');btn.disabled=false;return}
+   msg('操作未完成。请先查看钱包活动，再刷新本页核对原交易，勿手动重发。');
+ }finally{busy=false}
+};
+update().catch(()=>msg('未取得合规报价或部署状态，请稍后刷新。'));
+</script>
+</body>
+</html>
