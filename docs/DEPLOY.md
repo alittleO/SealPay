@@ -2,7 +2,7 @@
 
 ## 本次主网版本（Mainnet Release）
 
-本地交付目录为 `deliverables/mainnet-7af3d34ae6c45e94/`，包含已验收的 `cloudflare/` 与 `vercel/`。请勿上传旧版 `*-preview.zip`、首审版 `mainnet-c5dc5930135ba2e2/` 或中间版 `mainnet-63918764d9608b86/`，这些版本不含本次跨链索引。交付目录不随 Git 提交。若要直接使用本地版本，在仓库根目录设置 `release="$PWD/deliverables/mainnet-7af3d34ae6c45e94"`，然后选择下文一种部署方式。不要上传整个交付目录。
+本地交付目录为 `deliverables/mainnet-cde45f0e81466b3d/`，包含已验收的 `cloudflare/` 与 `vercel/`。请勿上传旧版 `*-preview.zip`、首审版 `mainnet-c5dc5930135ba2e2/` 或中间版 `mainnet-63918764d9608b86/`，这些版本不含本次跨链索引。交付目录不随 Git 提交。若要直接使用本地版本，在仓库根目录设置 `release="$PWD/deliverables/mainnet-cde45f0e81466b3d"`，然后选择下文一种部署方式。不要上传整个交付目录。
 
 ## 重新生成发布目录（Release Staging）
 

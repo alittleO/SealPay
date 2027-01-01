@@ -28,6 +28,8 @@ NEAR Intents provides the confidential balance and issues a receipt for each wit
 
 **What judges can verify today**
 
+**[Would you release this order?](https://sealpay-bnb.vercel.app/verify#order-check)** Check two genuine payment receipts without the payer’s address and see why only one can settle invoice #1.
+
 Open [https://sealpay-bnb.vercel.app/verify](https://sealpay-bnb.vercel.app/verify) and click **Verify invoice #1** without a wallet. Compare the expected and received amounts, match the recipient and reference, and open the receipt. [Invoice #1 settled at BSC block 142409365](https://bscscan.com/tx/0xaf546e3a8630e8ad24cc30fe53057e844a2b3335c744a209d66a37f161e631cb).
 
 One **8.00 USDT** deposit funded **6.73 USDT** in BSC payouts, including 2.00 for the merchant, 2.13 for Alice and 2.60 for Bob. The operator reported **1.239934 USDT** remaining in the NEAR confidential balance after the last payout. This uneven buffer addresses the amount-matching risk described in §7.1. Public timing and amounts can still link payments.

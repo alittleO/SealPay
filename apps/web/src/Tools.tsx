@@ -1,4 +1,10 @@
 // 浏览器业务页。发票条款只提交摘要，报价和发薪规划不触发资金操作。
+import {
+  bundleLimit,
+  inspectBundle,
+  isBundleInput,
+  type ProofResult,
+} from "./bundle";
 import { RiskNotice, useRiskReview } from "./Risk";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -15,6 +21,7 @@ import {
   Route,
   ShieldCheck,
   Trash2,
+  Upload,
   Users,
   Wallet,
 } from "lucide-react";
@@ -39,7 +46,6 @@ import {
   matchInvoiceTerms,
   fetch1ClickConfidentialBalances,
   fetchLiveBscDryQuote,
-  type VerifiedReceiptBundle,
 } from "@sealpay/core";
 import {
   abi,
@@ -47,6 +53,7 @@ import {
   evidence,
   getBlock,
   readInvoice,
+  proofVault,
   rpc,
   scanner,
   short,
@@ -126,7 +133,7 @@ export function Invoices({ connect }: { connect: Connect }) {
   const [id, setId] = useState(""),
     [raw, setRaw] = useState("");
   const [proof, show] = useState<
-    VerifiedReceiptBundle & { match?: ReturnType<typeof matchInvoiceTerms> }
+    ProofResult & { match?: ReturnType<typeof matchInvoiceTerms> }
   >();
   const [created, remember] = useState<{
     id: string;
@@ -196,19 +203,76 @@ export function Invoices({ connect }: { connect: Connect }) {
     setId(evidence.invoice.id);
     setRaw(JSON.stringify(evidence.invoice.payment.receipt, null, 2));
   }
+  const fileInput = useRef<HTMLInputElement>(null);
+  // 只解析用户正在查看的文本。证明包是只读材料，不能借用原始回执的签名入口。
+  const input = useMemo(() => {
+    if (!raw || raw.length > bundleLimit) return;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return;
+    }
+  }, [raw]);
+  const portable = isBundleInput(input);
+  function editReceipt(text: string) {
+    settleReview.reset();
+    settle.reset();
+    setRaw(text);
+    show(undefined);
+    finish(undefined);
+  }
+  async function importFile(file: File) {
+    editReceipt("");
+    if (file.size > bundleLimit)
+      throw new Error("Choose a JSON file smaller than 128 KiB.");
+    const text = await file.text();
+    let value;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      throw new Error("Choose a valid JSON file.");
+    }
+    if (!isBundleInput(value))
+      throw new Error("Choose a complete proof bundle.");
+    editReceipt(text);
+  }
   async function verify() {
     show(undefined);
-    const input = JSON.parse(raw);
-    const result = await buildVerifiedReceiptBundle(
-      input.receipt ?? input,
-      undefined,
-      { logBaseUrl: "/log" },
-    );
-    // 只按编号查询公开发票，粘贴的回执在浏览器本地比对。
-    if (id) {
-      await getBlock();
+    if (!input || typeof input !== "object")
+      throw new Error(
+        "Enter valid receipt or proof bundle JSON (up to 128 KiB).",
+      );
+    // 先完成纯本地验签及包含验证，网络失败时仍保留这部分结果。
+    const local = portable ? inspectBundle(input) : undefined;
+    const result =
+      local ??
+      (await buildVerifiedReceiptBundle(input.receipt ?? input, undefined, {
+        logBaseUrl: "/log",
+      }));
+    if (local) show(result);
+    const invoiceId = id || local?.invoiceId;
+    if (invoiceId) {
+      if (local?.invoiceId && local.invoiceId !== invoiceId)
+        throw new Error(
+          "The entered invoice ID differs from the bundle. No invoice checked.",
+        );
+      if (local && !navigator.onLine)
+        throw new Error(
+          "Offline. Invoice terms and settlement are unchecked. Reconnect and verify again.",
+        );
+      let invoice;
+      try {
+        await getBlock();
+        invoice = await readInvoice(invoiceId, local ? proofVault : vault);
+      } catch (err) {
+        if (local)
+          throw new Error(
+            "BSC invoice could not be read. Terms and settlement are unchecked.",
+          );
+        throw err;
+      }
       const match = matchInvoiceTerms(
-        await readInvoice(id),
+        invoice,
         result.terms,
         result.solidityProof.correlationId,
       );
@@ -220,6 +284,7 @@ export function Invoices({ connect }: { connect: Connect }) {
     return { ...result, match: undefined };
   }
   async function settleInvoice() {
+    if (portable) throw new Error("Proof bundles are read only.");
     if (!vault || !/^[1-9]\d*$/.test(id))
       throw new Error("Enter a valid invoice ID.");
     settleReview.requireReview();
@@ -377,7 +442,13 @@ export function Invoices({ connect }: { connect: Connect }) {
                 setId(e.target.value);
                 finish(undefined);
               }}
-              placeholder="On-chain number"
+              placeholder={
+                portable &&
+                typeof input.invoiceId === "string" &&
+                /^[1-9]\d{0,77}$/.test(input.invoiceId)
+                  ? "From bundle · #" + input.invoiceId
+                  : "On-chain number"
+              }
               inputMode="numeric"
             />
           </label>
@@ -388,66 +459,107 @@ export function Invoices({ connect }: { connect: Connect }) {
               rows={5}
               value={raw}
               placeholder="Paste the receipt JSON with opening and terms"
-              onChange={(e) => {
-                settleReview.reset();
-                setRaw(e.target.value);
-                show(undefined);
-                finish(undefined);
-                settle.reset();
-              }}
+              onChange={(e) => editReceipt(e.target.value)}
             />
           </label>
-          <p>
-            Enter an ID to match the invoice terms. Without one, only log
-            inclusion is checked. Settlement publishes the receipt, reference
-            and proof on BNB Chain.
-          </p>
-          {settleReview.input}
+          <div className="bundle-import">
+            <input
+              hidden
+              ref={fileInput}
+              type="file"
+              accept=".json,application/json"
+              aria-label="Proof bundle JSON file"
+              disabled={create.busy || settle.busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void settle.run(() => importFile(file));
+              }}
+            />
+            <button
+              className="link"
+              onClick={() => fileInput.current?.click()}
+              disabled={create.busy || settle.busy}
+            >
+              <Upload size={15} />
+              Import proof bundle (.json)
+            </button>
+            <small>
+              Or paste the JSON above. Bundles verify offline in this browser.
+              An invoice ID in the file or form adds a live BSC terms check.
+            </small>
+          </div>
+          {portable ? (
+            <p className="bundle-note">
+              Read-only bundle
+              {typeof input.invoiceId === "string" &&
+              /^[1-9]\d{0,77}$/.test(input.invoiceId)
+                ? " · Invoice #" + input.invoiceId
+                : ""}
+              . The signature covers the BSC transaction hash. The NEAR
+              transaction ID is a separate reference.
+            </p>
+          ) : (
+            <p>
+              Enter an ID to match the invoice terms. Without one, only log
+              inclusion is checked. Settlement publishes the receipt, reference
+              and proof on BNB Chain.
+            </p>
+          )}
+          {!portable && settleReview.input}
           <div className="actions">
             <button
               className="btn"
               disabled={create.busy || settle.busy || !raw}
               onClick={() => settle.run(verify)}
             >
-              Verify proof
+              {portable && settle.busy ? "Checking…" : "Verify proof"}
             </button>
-            <button
-              className="btn primary"
-              disabled={
-                create.busy ||
-                !settleReview.checked ||
-                !!settled ||
-                proof?.match?.alreadySettled ||
-                !vault ||
-                !raw ||
-                !id ||
-                settle.busy
-              }
-              onClick={() => settle.run(settleInvoice)}
-            >
-              {settle.busy ? "Verifying…" : "Settle on BSC"}
-              <ArrowRight />
-            </button>
+            {!portable && (
+              <button
+                className="btn primary"
+                disabled={
+                  create.busy ||
+                  !settleReview.checked ||
+                  !!settled ||
+                  proof?.match?.alreadySettled ||
+                  !vault ||
+                  !raw ||
+                  !id ||
+                  settle.busy
+                }
+                onClick={() => settle.run(settleInvoice)}
+              >
+                {settle.busy ? "Verifying…" : "Settle on BSC"}
+                <ArrowRight />
+              </button>
+            )}
           </div>
           {proof && (
             <>
               <p className="positive">
-                Inclusion verified · Leaf #
+                {portable &&
+                  "Offline proof verified · Witness signature + RFC 6962"}
+                {!portable && "Inclusion verified"} · Leaf #
                 {String(proof.solidityProof.leafIndex)} ·{" "}
                 {proof.solidityProof.inclusionProof.length} siblings
               </p>
               {proof.match && (
                 <p className="positive" role="status">
-                  Invoice #{id} terms matched
+                  {portable && "Live BSC · "}Invoice #{id || input.invoiceId}{" "}
+                  terms matched
                   {proof.match.alreadySettled
                     ? " · Already settled with this receipt"
                     : ""}
                 </p>
               )}
-              <pre>{JSON.stringify(proof.terms, null, 2)}</pre>
+              {portable && !id && !input.invoiceId && (
+                <p>No invoice ID. Only the signed receipt was verified.</p>
+              )}
             </>
           )}
           {settle.alert}
+          {proof && <pre>{JSON.stringify(proof.terms, null, 2)}</pre>}
           {settled && (
             <a
               className="link"

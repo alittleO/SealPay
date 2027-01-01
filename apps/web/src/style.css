@@ -1347,3 +1347,212 @@ footer.wrap span {
     margin-left: auto;
   }
 }
+
+/* 初始只占一行操作区，点击后才展开链上逐项对照。 */
+.order-check,
+.visibility {
+  margin-top: 20px;
+  padding: 20px 26px;
+  font-size: 13px;
+}
+.order-check {
+  scroll-margin-top: 16px;
+}
+.order-heading,
+.order-buttons,
+.order-result strong,
+.order-proof span,
+.order-result th span,
+.roles > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.order-heading {
+  justify-content: space-between;
+  gap: 15px;
+}
+.order-heading p,
+.order-result p,
+.bundle-import small {
+  margin-top: 5px;
+}
+.order-buttons .btn,
+.roles .btn {
+  color: #5335b8;
+  background: #faf9ff;
+  border-color: #ded8f8;
+}
+.order-buttons .btn[aria-pressed="true"],
+.roles .btn[aria-pressed="true"] {
+  background: #efeaff;
+  border-color: #a48beb;
+}
+.order-check .notice,
+.checking-order {
+  margin: 14px 0 0;
+}
+.order-result {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.8fr) minmax(0, 2fr);
+  gap: 10px 24px;
+  margin-top: 18px;
+  padding-top: 19px;
+  border-top: 1px solid var(--line);
+}
+.order-result > small {
+  grid-column: 1 / -1;
+}
+.order-result strong {
+  font-size: 16px;
+}
+.order-result strong svg {
+  width: 19px;
+}
+.order-proof {
+  display: grid;
+  font-size: 12px;
+  gap: 3px;
+  margin-top: 10px;
+}
+.order-check table,
+.visibility table {
+  width: 100%;
+  text-align: left;
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+.order-check :is(td, th),
+.visibility :is(td, th) {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.order-check th,
+.visibility th {
+  font-weight: 560;
+}
+.order-check thead,
+.visibility thead {
+  background: #f7f7fb;
+  color: #5a5b73;
+  font-size: 12px;
+}
+.order-result th:first-child,
+.visibility th:first-child {
+  width: 24%;
+}
+.order-result th svg {
+  width: 15px;
+  height: 15px;
+}
+.order-result .matched th {
+  color: var(--green);
+}
+.order-check .mismatch {
+  color: #ae3128;
+}
+.order-result .mismatch td:nth-child(2) {
+  color: #45475b;
+}
+.order-result .mismatch td:last-child {
+  background: #fff6f4;
+}
+.visibility .row {
+  gap: 12px;
+  margin-bottom: 15px;
+  flex-wrap: wrap;
+}
+.visibility td {
+  color: #55566d;
+}
+.visibility > small {
+  margin-top: 13px;
+}
+.roles .btn {
+  font-size: 12px;
+  height: 33px;
+}
+.role-scope {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+.role-scope p,
+.bundle-note {
+  padding: 13px 15px;
+  background: #f7f7fb;
+  border-radius: 10px;
+  color: #53556a;
+}
+.role-scope b {
+  display: block;
+  color: #28273a;
+  margin-bottom: 3px;
+}
+.bundle-import {
+  margin-top: -9px;
+}
+@media (max-width: 1100px) {
+  .order-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+@media (max-width: 850px) {
+  .order-result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .order-proof {
+    display: flex;
+    gap: 6px 14px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 620px) {
+  .order-check,
+  .visibility {
+    padding: 17px 15px;
+    font-size: 12px;
+  }
+  .order-buttons,
+  .role-scope {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+  .roles > div:first-child {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .visibility .switch {
+    width: 100%;
+    align-items: stretch;
+  }
+  .visibility .switch button {
+    flex: 1;
+    padding: 6px 4px;
+  }
+  .visibility .switch button:first-child {
+    flex: 1.6;
+  }
+  .order-check :is(td, th),
+  .visibility :is(td, th) {
+    padding: 7px 4px;
+    vertical-align: top;
+  }
+  .order-result th span {
+    display: block;
+  }
+  .order-result code {
+    font-size: 11px;
+  }
+  .order-result th:first-child,
+  .visibility th:first-child {
+    width: 29%;
+  }
+  .order-result :is(td, th),
+  .visibility :is(td, th) {
+    font-size: 11px;
+  }
+}

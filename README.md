@@ -4,6 +4,8 @@ Nomination: Confidential Payments
 
 **Track: NEAR Intents — Confidential Intents | Nomination: Confidential Payments**
 
+**[Would you release this order?](https://sealpay-bnb.vercel.app/verify#order-check)** Check two genuine payment receipts without the payer’s address and see why only one can settle invoice #1.
+
 SealPay’s **pure-Solidity Ed25519 + RFC 6962 transparency-log light client on BNB Chain** verifies NEAR Witness signatures and receipt inclusion with **no custody pool, no trusted relayer, and no custom ZK circuits**.
 
 A supplier can verify **2.00 USDT received for invoice #1** without asking for the customer’s treasury address. [NEAR Intents](https://docs.near-intents.org/integration/agent-api/receipts) provides the confidential balance and receipt. SealPay binds the receipt to one invoice and prevents reuse. The browser independently checks delivery on BNB Smart Chain (BSC).

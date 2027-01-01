@@ -26,13 +26,10 @@ import {
   matchInvoiceTerms,
   BSC_READ_ENDPOINTS,
   CONFIDENTIAL_INVOICE_VAULT_ABI as abi,
-  type NearPaymentReceiptRaw,
   buildAdversarialCases,
-  parseAndHashAuditOpening,
-  verifyWitnessEnvelope,
-  computeInclusionRootLocal,
 } from "@sealpay/core";
-import data from "./data/mainnet-evidence.json";
+import { bundleFor, inspectBundle, type Payment } from "./bundle";
+export type { Payment } from "./bundle";
 export { abi };
 // 仅对公共读节点的连接失败、限流或服务故障短暂退避。合约回退由 viem 正常解码。
 function readEndpoint(url: string) {
@@ -58,13 +55,19 @@ export const rpc = createPublicClient({
   chain: bsc,
   transport: fallback(BSC_READ_ENDPOINTS.map(readEndpoint), { retryCount: 0 }),
 });
-export type Payment = {
-  receipt: NearPaymentReceiptRaw;
-  proof: Hex[];
-  checkpoint: { payload: string; signature: string };
-  tx: Hex;
-};
-export const evidence = data as {
+// 演示归档可缺省。单笔文件校验单独固定主网金库，不能从不可信的文件里指定 RPC 或合约。
+export const proofVault = "0x8FFEe73Ec16B6CCf28e452c9F91A46e06997B7Da";
+const archive = import.meta.glob("./data/mainnet-evidence.json", {
+  eager: true,
+  import: "default",
+});
+export const evidence = (archive["./data/mainnet-evidence.json"] ?? {
+  chainId: 56,
+  contracts: null,
+  funding: null,
+  invoice: null,
+  payroll: [],
+}) as {
   chainId: number;
   activation?: { bscTx: Hex; nearTx: string; policyTx?: string };
   contracts: null | {
@@ -148,31 +151,7 @@ export async function getBlock() {
 
 // 使用被核销时的检查点和保存的证明；只有匹配预期合约错误的拒绝才算通过。
 export function historicalProof(p: Payment) {
-  const ckpt = verifyWitnessEnvelope(
-    p.checkpoint.payload,
-    p.checkpoint.signature,
-  );
-  const { parsed, leafHash } = parseAndHashAuditOpening(
-    p.receipt.opening,
-    p.receipt.terms,
-  );
-  const leafIndex = BigInt(p.receipt.leaf_index);
-  if (
-    p.receipt.version !== 1 ||
-    p.receipt.origin !== ckpt.origin ||
-    computeInclusionRootLocal(leafIndex, ckpt.treeSize, leafHash, p.proof) !==
-      ckpt.rootHashHex
-  )
-    throw new Error("Invalid archived proof.");
-  return {
-    treeSize: ckpt.treeSize,
-    leafIndex,
-    inclusionProof: p.proof,
-    createdAt: parsed.createdAt,
-    correlationId: parsed.resourceId,
-    saltBase64: parsed.salt,
-    termsBytes: toBytesHex(p.receipt.terms),
-  };
+  return inspectBundle(bundleFor(p)).solidityProof;
 }
 
 // 见证证明与目标链到账是两项独立检查。只统计指定 USDT 合约转给该收款人的事件。
@@ -229,11 +208,11 @@ async function deliveryEvents(p: Payment, block: bigint) {
   };
 }
 
-export function readInvoice(id: string) {
-  if (!vault || !/^[1-9]\d{0,77}$/.test(id) || BigInt(id) >= 2n ** 256n)
+export function readInvoice(id: string, address = vault) {
+  if (!address || !/^[1-9]\d{0,77}$/.test(id) || BigInt(id) >= 2n ** 256n)
     throw new Error("Enter a valid invoice ID.");
   return rpc.readContract({
-    address: vault,
+    address,
     abi,
     functionName: "getInvoice",
     args: [BigInt(id)],
@@ -241,12 +220,16 @@ export function readInvoice(id: string) {
 }
 
 // 归档回执只负责提供核对材料。预期值取自合约，到账值取自代币事件，核销同时检查日志和状态。
-export async function verifyArchivedInvoice() {
+async function inspectOrder(payment: Payment) {
   const inv = evidence.invoice;
-  if (!inv || !vault || evidence.chainId !== 56)
+  if (
+    !inv ||
+    !vault ||
+    vault.toLowerCase() !== proofVault.toLowerCase() ||
+    evidence.chainId !== 56
+  )
     throw new Error("Missing BSC invoice.");
-  const proof = historicalProof(inv.payment);
-  const terms = JSON.parse(inv.payment.receipt.terms);
+  const { solidityProof: proof, terms } = inspectBundle(bundleFor(payment));
   // 只有已知字段才可展示这张公开回执不含付款人地址的结论。
   const fields = new Set([
     "type",
@@ -262,30 +245,37 @@ export async function verifyArchivedInvoice() {
   ]);
   if (
     Object.keys(terms).some((key) => !fields.has(key)) ||
-    terms.destination_tx_hash !== inv.payment.tx
+    terms.destination_tx_hash !== payment.tx
   )
     throw new Error("Unexpected public receipt fields.");
   const block = await getBlock();
+  const [invoice, received] = await Promise.all([
+    readInvoice(inv.id),
+    deliveryEvents(payment, block),
+  ]);
+  return { invoice, received, inv, proof, terms, block, vault };
+}
+
+// 放货结论必须与真实核销事件、回执唯一标记和链上发票状态同时一致。
+async function confirmOrder(order: Awaited<ReturnType<typeof inspectOrder>>) {
+  const { invoice, received, inv, proof, terms, block, vault } = order;
   const id = BigInt(inv.id);
-  const [invoice, received, created, settled, [leaf, audited, hash], used] =
-    await Promise.all([
-      readInvoice(inv.id),
-      deliveryEvents(inv.payment, block),
-      confirmedReceipt(inv.create, block),
-      confirmedReceipt(inv.settle, block),
-      rpc.readContract({
-        address: vault,
-        abi,
-        functionName: "auditReceiptForInvoice",
-        args: [id, proof],
-      }),
-      rpc.readContract({
-        address: vault,
-        abi,
-        functionName: "usedReceipts",
-        args: [keccak256(toBytesHex(proof.correlationId))],
-      }),
-    ]);
+  const [created, settled, [leaf, audited, hash], used] = await Promise.all([
+    confirmedReceipt(inv.create, block),
+    confirmedReceipt(inv.settle, block),
+    rpc.readContract({
+      address: vault,
+      abi,
+      functionName: "auditReceiptForInvoice",
+      args: [id, proof],
+    }),
+    rpc.readContract({
+      address: vault,
+      abi,
+      functionName: "usedReceipts",
+      args: [keccak256(toBytesHex(proof.correlationId))],
+    }),
+  ]);
   const { nullifier, alreadySettled } = matchInvoiceTerms(
     invoice,
     terms,
@@ -345,6 +335,48 @@ export async function verifyArchivedInvoice() {
     reference: invoice.expectedReference,
     block: settled.blockNumber,
   };
+}
+
+export async function verifyArchivedInvoice() {
+  if (!evidence.invoice) throw new Error("Missing BSC invoice.");
+  return confirmOrder(await inspectOrder(evidence.invoice.payment));
+}
+
+// 两张未修改的真回执都要验签、验证包含性和到账。不匹配时逐项报告，不计入合约回退。
+export async function compareOrder(payment: Payment) {
+  const order = await inspectOrder(payment);
+  const { invoice, terms, proof, inv } = order;
+  if (
+    inv.id !== "1" ||
+    !invoice.exactOutput ||
+    !invoice.requireConfidential ||
+    invoice.expectedChain !== terms.chain ||
+    invoice.expectedAsset !== terms.asset ||
+    typeof terms.reference !== "string" ||
+    typeof terms.recipient !== "string" ||
+    typeof terms.amount_out !== "string"
+  )
+    throw new Error("Unexpected invoice or payment terms.");
+  const fields = [
+    {
+      label: "Recipient",
+      expected: invoice.expectedRecipient,
+      actual: terms.recipient,
+    },
+    {
+      label: "Payment reference",
+      expected: invoice.expectedReference,
+      actual: terms.reference,
+    },
+    {
+      label: "Exact amount",
+      expected: invoice.expectedAmount,
+      actual: terms.amount_out,
+    },
+  ];
+  const matches = fields.every((field) => field.actual === field.expected);
+  const settlement = matches ? await confirmOrder(order) : undefined;
+  return { fields, leaf: proof.leafIndex, settlement };
 }
 
 export async function challenge(index: number) {

@@ -49,11 +49,13 @@ try {
     }
     await page.setViewportSize({ width: 1366, height: 900 });
   }
-  await page.goto(url + "verify/");
+  await page.goto(url + "verify/#order-check");
   await page.getByText("Nomination: Confidential Payments").waitFor();
   await page.getByText("Mainnet beta", { exact: true }).waitFor();
   await btn("Run checks").waitFor({ timeout: 40000 });
   assert.equal(await page.locator(".proofrow .good").count(), 3);
+  const anchor = await page.locator("#order-check").boundingBox();
+  if (anchor) assert(Math.abs(anchor.y) < 80, "挑战入口未定位到交互区");
   await capture("audit");
   await btn("View report").click();
   assert.equal(await page.locator("dialog .check .positive").count(), 7);
@@ -114,6 +116,7 @@ try {
     "Replace recipient",
     "Disable privacy",
   ];
+  const bundles = [];
   if (invoice) {
     // 三个状态由真实回执驱动。对照付款交易哈希核查链接顺序和跨链序号。
     const status = page.locator(".tx .bsc-status");
@@ -194,6 +197,91 @@ try {
       invoice.payment,
     );
     await page.keyboard.press("Escape");
+    if (payroll.length === 2) {
+      // 两张原始回执使用各自的签名检查点。两次点击均须发起真实的金库查询。
+      const order = page.locator("#order-check");
+      const expected = JSON.parse(invoice.payment.receipt.terms);
+      for (const [i, payment] of [invoice.payment, payroll[0]].entries()) {
+        const terms = JSON.parse(payment.receipt.terms);
+        const calls = [];
+        const record = (req) => {
+          if (req.method() !== "POST") return;
+          const data = req.postDataJSON();
+          if (
+            data?.method === "eth_call" &&
+            data.params[0].to?.toLowerCase() === contracts.vault.toLowerCase()
+          )
+            calls.push(data.params[0].data);
+        };
+        page.on("request", record);
+        await btn(
+          i ? "Check Receipt B (2.13 USDT)" : "Check Receipt A (2.00 USDT)",
+        ).click();
+        await order
+          .locator(".order-result, [role=alert]")
+          .waitFor({ timeout: 45000 });
+        page.off("request", record);
+        const text = await order.innerText();
+        assert.match(
+          text,
+          i ? /Do not release order/ : /Safe to release order/,
+        );
+        assert(text.includes("Leaf #" + payment.receipt.leaf_index));
+        assert.equal(
+          await order
+            .locator(".order-proof span")
+            .filter({ hasText: "PASS" })
+            .count(),
+          3,
+        );
+        assert.equal(
+          await order
+            .locator("tbody tr." + (i ? "mismatch" : "matched"))
+            .count(),
+          3,
+        );
+        assert.deepEqual(await order.locator("tbody th").allTextContents(), [
+          "Recipient",
+          "Payment reference",
+          "Exact amount",
+        ]);
+        for (const [row, field] of [
+          "recipient",
+          "reference",
+          "amount_out",
+        ].entries()) {
+          const cells = order.locator("tbody tr").nth(row).locator("code");
+          assert.equal(
+            await cells.first().getAttribute("title"),
+            expected[field],
+          );
+          assert.equal(await cells.last().getAttribute("title"), terms[field]);
+        }
+        assert(
+          calls.some(
+            (data) =>
+              data.endsWith(invoice.id.padStart(64, "0")) && data.length === 74,
+          ),
+        );
+        assert.equal(await page.locator(".attacks .positive").count(), 0);
+        await capture(i ? "order-b" : "order-a");
+      }
+      const roles = page.locator(".visibility");
+      await btn("Who sees what?").click();
+      for (const role of ["Payer", "Merchant", "Public Observer", "Provider"]) {
+        await btn(role).click();
+        assert.match(
+          await roles.locator(".role-scope").innerText(),
+          new RegExp("Visible to " + role),
+        );
+      }
+      await capture("visibility");
+      await btn("Direct USDT Transfer vs SealPay").click();
+      assert.equal(await roles.locator("tbody tr").count(), 3);
+      console.log(
+        "两张主网回执均通过验签和到账检查，A 已核销，B 三项不符。四种视角切换通过。",
+      );
+    }
     let missing = 0;
     const hideSettlement = async (route) => {
       const request = route.request();
@@ -291,6 +379,25 @@ try {
         JSON.parse(await page.locator("dialog pre").innerText()),
         records[i],
       );
+      const download = page.waitForEvent("download");
+      await page
+        .getByRole("link", { name: "Download proof bundle (.json)" })
+        .click();
+      const file = await download;
+      const json = readFileSync(await file.path(), "utf8");
+      const routes = JSON.parse(
+        readFileSync(root + "src/data/near-withdrawals.json", "utf8"),
+      );
+      const p = records[i];
+      assert.deepEqual(JSON.parse(json), {
+        ...(i === 0 ? { invoiceId: invoice.id } : {}),
+        receipt: p.receipt,
+        checkpoint: p.checkpoint,
+        inclusionProof: p.proof,
+        bscTx: p.tx,
+        nearTx: routes.find((r) => r.bscTx === p.tx).nearTx,
+      });
+      bundles.push(json);
       const sender = page.locator("dialog .delivery-sender a").first();
       assert.match(
         await sender.getAttribute("href"),
@@ -317,7 +424,7 @@ try {
     .fill("consent reset");
   assert(await btn("Create invoice").isDisabled());
   await page.locator("textarea").fill("{}");
-  await page.getByPlaceholder("On-chain number").fill("1");
+  await page.getByLabel("Invoice ID", { exact: true }).fill("1");
   assert(await btn("Settle on BSC").isDisabled());
   await page.getByRole("checkbox").last().check();
   if (contracts) assert(await btn("Settle on BSC").isEnabled());
@@ -361,6 +468,86 @@ try {
     await btn("Verify proof").click();
     await page.getByText(/Inclusion verified/).waitFor({ timeout: 45000 });
     assert.equal(await match.count(), 0);
+  }
+  if (bundles.length === 3) {
+    await page.getByPlaceholder("Purchase order or document digest").fill("");
+    // 真正切断浏览器网络。验证过程不能向日志接口、公开证据或其他地址请求材料。
+    const requests = [];
+    const record = (r) => requests.push(r.url());
+    const area = page.locator("textarea");
+    const form = page.locator(".form").last();
+    const verify = btn("Verify proof");
+    await page.context().setOffline(true);
+    page.on("request", record);
+    try {
+      for (const [index, json] of bundles.entries()) {
+        if (index === 0) {
+          const choose = page.waitForEvent("filechooser");
+          await btn("Import proof bundle (.json)").click();
+          await (
+            await choose
+          ).setFiles({
+            name: "merchant.json",
+            mimeType: "application/json",
+            buffer: Buffer.from(json),
+          });
+          await form.locator(".bundle-note").waitFor();
+        } else await area.fill(json);
+        assert.equal(await area.inputValue(), json);
+        assert.equal(await btn("Settle on BSC").count(), 0);
+        await verify.click();
+        await form
+          .getByText(/Offline proof verified/)
+          .waitFor({ timeout: 4500 });
+        const bundle = JSON.parse(json);
+        const text = await form.innerText();
+        assert(text.includes("Leaf #" + bundle.receipt.leaf_index));
+        assert(text.includes(bundle.inclusionProof.length + " siblings"));
+        assert(!text.includes("terms matched"));
+        assert(
+          text.includes(
+            index === 0 ? "Offline. Invoice terms" : "No invoice ID",
+          ),
+        );
+      }
+      for (const mutate of [
+        (b) =>
+          (b.checkpoint.signature =
+            (b.checkpoint.signature[0] === "A" ? "B" : "A") +
+            b.checkpoint.signature.slice(1)),
+        (b) => (b.inclusionProof[0] = "0x" + "00".repeat(32)),
+        (b) => (b.receipt.terms += " "),
+        (b) => (b.bscTx = payroll[0].tx),
+        (b) => delete b.checkpoint,
+      ]) {
+        const bad = JSON.parse(bundles[0]);
+        mutate(bad);
+        await area.fill(JSON.stringify(bad));
+        await verify.click();
+        await form.getByRole("alert").waitFor({ timeout: 4000 });
+        assert.equal(await form.locator(".positive").count(), 0);
+      }
+      assert.deepEqual(requests, []);
+    } finally {
+      page.off("request", record);
+      await page.context().setOffline(false);
+    }
+    await area.fill(bundles[0]);
+    await verify.click();
+    await form
+      .getByText(/Live BSC · Invoice #1 terms matched · Already settled/)
+      .waitFor({ timeout: 30000 });
+    await capture("imported");
+    await page.getByLabel("Invoice ID", { exact: true }).fill("1");
+    await area.fill(bundles[1]);
+    await verify.click();
+    await form
+      .getByText("Exact amount does not match this invoice.")
+      .waitFor({ timeout: 30000 });
+    assert.equal(await form.getByText(/terms matched/).count(), 0);
+    console.log(
+      "三份单笔证明包已导出，断网文件导入、粘贴与五种损坏拒绝均通过。恢复联网后核对真实发票，拒绝串单。",
+    );
   }
   await nav("Batch payroll");
   await capture("payroll");

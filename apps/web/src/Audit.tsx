@@ -49,8 +49,11 @@ import {
   errorText,
   historicalProof,
 } from "./chain";
+import { OrderCheck, Visibility } from "./OrderCheck";
+import { bundleFor } from "./bundle";
+import { money, receiptPreview } from "./receiptDisplay";
 import { Chip } from "./Chip";
-import { formatUnits, type Hex } from "viem";
+import type { Hex } from "viem";
 import routes from "./data/near-withdrawals.json";
 type AuditData = {
   block?: bigint;
@@ -189,28 +192,6 @@ function Link({ href, children }: { href: string; children: ReactNode }) {
     </a>
   );
 }
-// 保留最少两位小数，绝不把更小的差额四舍五入成相等。
-function money(value: string) {
-  const [whole, fraction = ""] = value.split(".");
-  return whole + "." + fraction.padEnd(2, "0");
-}
-function receiptPreview(payment?: Payment) {
-  try {
-    if (!payment) return;
-    const { amount_out, recipient, reference } = JSON.parse(
-      payment.receipt.terms,
-    );
-    if (typeof reference === "string" && typeof recipient === "string")
-      return {
-        amount: money(formatUnits(BigInt(amount_out), 18)),
-        recipient,
-        reference,
-      };
-  } catch {
-    // 损坏的归档仍允许进入验证，给出明确错误而非空白页。
-  }
-}
-
 function MerchantDemo({
   invoice,
   open,
@@ -741,6 +722,7 @@ export function Audit() {
       {evidence.invoice && (
         <MerchantDemo invoice={evidence.invoice} open={() => open("record0")} />
       )}
+      <OrderCheck />
       <aside className="audit-risk">
         <b>Mainnet beta</b> Funds may be lost.{" "}
         <a
@@ -757,6 +739,7 @@ export function Audit() {
         <Evidence open={open} block={block} finished={!!time} />
         <Challenges />
       </div>
+      {evidence.invoice && <Visibility />}
       <div className="title">
         <div>
           {evidence.invoice ? <h2>Network checks</h2> : <h1>Audit console</h1>}
@@ -973,6 +956,32 @@ export function Audit() {
               {dialog === "record0" && evidence.invoice && (
                 <p>Invoice #{evidence.invoice.id}</p>
               )}
+              <a
+                className="btn primary"
+                download={
+                  "sealpay-proof-" + record.receipt.leaf_index + ".json"
+                }
+                href={
+                  "data:application/json;charset=utf-8," +
+                  encodeURIComponent(
+                    JSON.stringify(
+                      bundleFor(
+                        record,
+                        dialog === "record0" ? evidence.invoice?.id : undefined,
+                        routes.find((r) => r.bscTx === record.tx)?.nearTx,
+                      ),
+                      null,
+                      2,
+                    ),
+                  )
+                }
+              >
+                Download proof bundle (.json)
+              </a>
+              <small>
+                One receipt, signed checkpoint, inclusion path and transaction
+                links. Verify in Invoice studio.
+              </small>
               <pre>{JSON.stringify(record, null, 2)}</pre>
               <a
                 className="btn"
